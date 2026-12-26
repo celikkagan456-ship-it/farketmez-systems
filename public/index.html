@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Farketmez Systems</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #181a1f; color: #e5e7eb; padding: 16px; }
+  .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 14px; }
+  .card { background: #22252b; border: 1px solid #343841; border-radius: 10px; padding: 14px; }
+  h1, h2, h3 { margin: 0 0 10px; color: #f3f4f6; }
+  .muted { color: #9ca3af; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  input, textarea, select {
+    width: 100%;
+    background: #181a1f;
+    color: #f3f4f6;
+    border: 1px solid #3b404b;
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+  }
+  textarea { min-height: 76px; resize: vertical; }
+  button {
+    background: #4b5563;
+    color: #fff;
+    border: 1px solid #6b7280;
+    border-radius: 8px;
+    padding: 8px 13px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button:hover { background: #6b7280; }
+  .danger { background: #52525b; border-color: #71717a; }
+  pre {
+    background: #14161a;
+    color: #d1d5db;
+    padding: 10px;
+    border-radius: 8px;
+    max-height: 260px;
+    overflow: auto;
+    font-size: 12px;
+    border: 1px solid #2e323b;
+  }
+  .pill {
+    display: inline-block;
+    background: #32363f;
+    color: #d1d5db;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Farketmez Systems <span class="pill">Gri Panel</span></h1>
+    <div class="muted">
+      Admin key veya üye key ile giriş yap. Varsayılan ana admin key: <b>FARKETMEZ-ADMIN</b>
+      (<code>ADMIN_SECRET</code> ortam değişkeniyle değiştirilebilir).
+    </div>
+    <div style="margin-top:10px;">
+      <input id="loginKey" placeholder="Admin Key veya Üye Key gir..." />
+      <button onclick="login()">Giriş Yap</button>
+      <span id="sessionInfo" class="muted" style="margin-left:8px;"></span>
+    </div>
+  </div>
+
+  <div id="adminBox" class="card" style="display:none;">
+    <h2>Admin Paneli</h2>
+
+    <h3>Yeni Admin Ekle</h3>
+    <input id="newAdminName" placeholder="Admin adı" />
+    <input id="newAdminKey" placeholder="Özel admin key (boşsa otomatik üretilir)" />
+    <button onclick="addAdmin()">Admin Ekle</button>
+
+    <h3 style="margin-top:16px;">Üye Key Üret</h3>
+    <input id="newMemberName" placeholder="Üye adı / etiket" />
+    <input id="newMemberKey" placeholder="Özel üye key (boşsa FKZ-... üretilir)" />
+    <textarea id="newMemberSession" placeholder="Başlangıç Session String (opsiyonel)"></textarea>
+    <input id="newMemberChatId" placeholder="Başlangıç Hedef Gruplar / Chat ID (virgülle ayır)" />
+    <textarea id="newMemberMessages" placeholder="Başlangıç Mesaj / TXT Havuzu (her satıra veya virgüle bir mesaj)"></textarea>
+    <input id="newMemberDelay" type="number" min="1" value="3" placeholder="Gecikme (sn)" />
+    <button onclick="createMemberKey()">Üye Key Oluştur</button>
+
+    <h3 style="margin-top:16px;">Mevcut Üyenin Session, Havuz ve Gruplarını Düzenle</h3>
+    <select id="editMemberSelect" onchange="fillEditMemberForm()">
+      <option value="">Üye seç...</option>
+    </select>
+    <input id="editMemberName" placeholder="Üye adı" />
+    <textarea id="editMemberSession" placeholder="Üye Session String"></textarea>
+    <input id="editMemberChatId" placeholder="Üye Hedef Gruplar / Chat ID (virgülle ayır)" />
+    <textarea id="editMemberMessages" placeholder="Üye Mesaj / TXT Havuzu"></textarea>
+    <input id="editMemberDelay" type="number" min="1" value="3" placeholder="Gecikme (sn)" />
+    <button onclick="adminUpdateMember()">Üye Verilerini Güncelle</button>
+
+    <h3 style="margin-top:16px;">Üye Engelle / Engel Kaldır</h3>
+    <input id="blockKeyInput" placeholder="Engellenecek veya açılacak üye key" />
+    <div class="row">
+      <button class="danger" onclick="setBlock(true)">Üyeyi Engelle</button>
+      <button onclick="setBlock(false)">Engeli Kaldır</button>
+      <button onclick="loadOverview()">Listeyi Yenile</button>
+    </div>
+    <pre id="adminList">Henüz yüklenmedi.</pre>
+  </div>
+
+  <div id="memberBox" class="card" style="display:none;">
+    <h2>Üye Ayar Paneli</h2>
+    <input id="mName" placeholder="Etiket / İsim" />
+    <textarea id="mSession" placeholder="Session String / Session ID"></textarea>
+    <input id="mChatId" placeholder="Nereye mesaj atılacak (Grup / Chat ID / Kullanıcı adı, virgülle ayır)" />
+    <textarea id="mMessages" placeholder="Mesaj / TXT havuzu (her satıra veya virgüle bir mesaj)"></textarea>
+    <input id="mDelay" type="number" min="1" value="3" placeholder="Gecikme (sn)" />
+    <div class="row">
+      <button onclick="saveMember()">Ayarları Kaydet</button>
+      <button onclick="startMember()">Birim Başlat</button>
+      <button class="danger" onclick="stopMember()">Birim Durdur</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sistem Logları</h2>
+    <pre id="logBox"></pre>
+  </div>
+</div>
+
+<script>
+let currentKey = "";
+let currentRole = "";
+let membersCache = [];
+
+async function login() {
+  currentKey = document.getElementById("loginKey").value.trim();
+  const r = await fetch("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: currentKey })
+  });
+  const d = await r.json();
+  if (d.status !== "ok") {
+    alert(d.message || "Giriş başarısız");
+    return;
+  }
+  currentRole = d.role;
+  document.getElementById("sessionInfo").innerText = "Rol: " + currentRole.toUpperCase();
+  document.getElementById("adminBox").style.display = currentRole === "admin" ? "block" : "none";
+  document.getElementById("memberBox").style.display = currentRole === "member" ? "block" : "none";
+
+  if (currentRole === "admin") {
+    loadOverview();
+  } else if (currentRole === "member") {
+    document.getElementById("mName").value = d.member.name || "";
+    document.getElementById("mSession").value = d.member.sessionString || "";
+    document.getElementById("mChatId").value = d.member.chatId || "";
+    document.getElementById("mMessages").value = d.member.messages || "";
+    document.getElementById("mDelay").value = d.member.delay || 3;
+  }
+}
+
+async function addAdmin() {
+  const r = await fetch("/admin/add", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-key": currentKey },
+    body: JSON.stringify({
+      name: document.getElementById("newAdminName").value.trim(),
+      key: document.getElementById("newAdminKey").value.trim()
+    })
+  });
+  const d = await r.json();
+  alert(d.status === "ok" ? "Yeni Admin Key: " + d.admin.key : d.message);
+  loadOverview();
+}
+
+async function createMemberKey() {
+  const r = await fetch("/admin/keys/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-key": currentKey },
+    body: JSON.stringify({
+      name: document.getElementById("newMemberName").value.trim(),
+      key: document.getElementById("newMemberKey").value.trim(),
+      sessionString: document.getElementById("newMemberSession").value.trim(),
+      chatId: document.getElementById("newMemberChatId").value.trim(),
+      messages: document.getElementById("newMemberMessages").value.trim(),
+      delay: Number(document.getElementById("newMemberDelay").value) || 3
+    })
+  });
+  const d = await r.json();
+  alert(d.status === "ok" ? "Üye Key: " + d.member.key : d.message);
+  loadOverview();
+}
+
+function fillEditMemberForm() {
+  const selectedKey = document.getElementById("editMemberSelect").value;
+  const m = membersCache.find((x) => x.key === selectedKey);
+  if (!m) return;
+  document.getElementById("editMemberName").value = m.name || "";
+  document.getElementById("editMemberSession").value = m.sessionString || "";
+  document.getElementById("editMemberChatId").value = m.chatId || "";
+  document.getElementById("editMemberMessages").value = m.messages || "";
+  document.getElementById("editMemberDelay").value = m.delay || 3;
+}
+
+async function adminUpdateMember() {
+  const key = document.getElementById("editMemberSelect").value;
+  if (!key) {
+    alert("Önce düzenlenecek üyeyi seç.");
+    return;
+  }
+  const r = await fetch("/admin/keys/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-key": currentKey },
+    body: JSON.stringify({
+      key,
+      name: document.getElementById("editMemberName").value,
+      sessionString:
